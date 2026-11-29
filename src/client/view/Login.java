@@ -1,4 +1,4 @@
-package client.view;
+package view;
 import javax.swing.*;
 
 /**

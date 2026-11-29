@@ -1,7 +1,7 @@
-package client.model;
+package model;
 
 public class Message {
     public Message() {
-
+        
     }
 }

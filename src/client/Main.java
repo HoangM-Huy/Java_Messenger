@@ -1,5 +1,5 @@
+import view.Login;
 import javax.swing.*;
-import client.view.Login;
 
 public class Main {
     public static void main(String[] args) {
