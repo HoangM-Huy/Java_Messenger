@@ -1,4 +1,5 @@
-import view.Login;
+package client;
+import client.view.Login;
 import javax.swing.*;
 
 public class Main {

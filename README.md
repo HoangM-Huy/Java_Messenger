@@ -1,7 +1,7 @@
 ### COMPILE ###
 
 # Compile Client
-javac -d bin\client -sourcepath src\client `
+javac -d bin -sourcepath src\client `
 src\client\Main.java `
 src\client\controller\ChatController.java `
 src\client\model\Message.java `
@@ -11,10 +11,13 @@ src\client\view\Chat.java `
 src\client\view\Login.java
 
 # Compile Server
-javac -d bin\server -sourcepath src `
+javac -d bin -sourcepath src `
   src\server\Server.java `
   src\server\SocketSpawner.java `
   src\server\UserManager.java
+
+# Compile Common
+javac -d bin\common
 
 ### RUN ###
 

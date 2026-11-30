@@ -1,4 +1,4 @@
-package network;
+package client.network;
 
 public class Client {
     public Client() {

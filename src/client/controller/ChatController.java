@@ -1,5 +1,5 @@
-package controller;
-import model.*;
+package client.controller;
+import client.model.*;
 
 public class ChatController {
     public ChatController() {
