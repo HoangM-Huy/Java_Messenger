@@ -1,6 +1,8 @@
 package server;
 import java.io.IOException;
 import java.net.*;
+import java.lang.*;
+import server.ClientHandler;
 
 public class Server {
     private static final int port = 3200;
@@ -20,7 +22,9 @@ public class Server {
             server = new ServerSocket(port);
             while (running) {
                 Socket client = server.accept();
-                System.out.println("Connected to client");
+                ClientHandler handler = new ClientHandler(client, userManager);
+                Thread thread = new Thread(handler);
+                thread.start();
             }
 
             System.out.println("Started the server");

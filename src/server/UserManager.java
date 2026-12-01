@@ -14,7 +14,7 @@ public class UserManager {
 
     }
 
-    public SocketSpawner getUser() {
+    public ClientHandler getUser() {
 
         return null;
     }
