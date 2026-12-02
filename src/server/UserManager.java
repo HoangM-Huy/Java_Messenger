@@ -1,4 +1,6 @@
 package server;
+import common.Message;
+import common.MessageType;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -19,8 +21,8 @@ public class UserManager {
         return false;
     }
 
-    public void removeUser(String username, ClientHandler clientHandler) {
-        onlineUsers.remove(username, clientHandler);
+    public boolean removeUser(String username, ClientHandler clientHandler) {
+        return onlineUsers.remove(username, clientHandler);
     }
 
     public ClientHandler getUser(String username) {
@@ -40,5 +42,27 @@ public class UserManager {
 
     public List<String> getOnlineUsers() {
         return new ArrayList<>(onlineUsers.keySet());
+    }
+
+    public void broadcastUserList(ClientHandler newUser) {
+        List<String> onlineUsersList = getOnlineUsers();
+        Message userListMessage = new Message(MessageType.USER_LIST, null, null, null, onlineUsersList);
+        newUser.sendMessage(userListMessage);
+    }
+
+    public void broadcastUserJoined(String username) {
+        Message userJoinedMessage = new Message(MessageType.USER_JOINED, username, null, null, null);
+        for (ClientHandler clientHandler : onlineUsers.values()) {
+            if (!clientHandler.getUsername().equals(username)) {
+                clientHandler.sendMessage(userJoinedMessage);
+            }
+        }
+    }
+
+    public void broadcastUserLeft(String username) {
+        Message userLeftMessage = new Message(MessageType.USER_LEFT, username, null, null, null);
+        for (ClientHandler clientHandler : onlineUsers.values()) {
+            clientHandler.sendMessage(userLeftMessage);
+        }
     }
 }

@@ -12,6 +12,7 @@ public class ClientHandler implements Runnable {
     private String username;
     private boolean running;
     private boolean connected;
+    private boolean disconnected;
 
     public ClientHandler(Socket socket, UserManager userManager) {
         this.clientSocket = socket;
@@ -41,19 +42,27 @@ public class ClientHandler implements Runnable {
                         String username = input.readUTF().trim();
 
                         if (username.isBlank()) {
-                            output.writeUTF(MessageType.LOGIN_FAILURE.name());
-                            output.writeUTF("Username cannot be empty. Please enter a valid username.");
+                            sendMessage(new Message(
+                                MessageType.LOGIN_FAILURE, null, null,
+                                "Username cannot be empty. Please enter a valid username.", null
+                            ));
                         } else if (this.username != null) {
-                            output.writeUTF(MessageType.LOGIN_FAILURE.name());
-                            output.writeUTF("You are already logged in.");
+                            sendMessage(new Message(
+                                MessageType.LOGIN_FAILURE, null, null,
+                                "You are already logged in.", null
+                            ));
                         } else if (userManager.registerUser(username, this)) {
                             this.username = username;
-                            output.writeUTF(MessageType.LOGIN_SUCCESS.name());
+                            sendMessage(new Message(MessageType.LOGIN_SUCCESS, null, null, null, null));
+                            userManager.broadcastUserList(this);
+                            userManager.broadcastUserJoined(this.username);
                         } else {
-                            output.writeUTF(MessageType.LOGIN_FAILURE.name());
-                            output.writeUTF("Username already taken. Please choose another one.");
+                            sendMessage(new Message(
+                                MessageType.LOGIN_FAILURE, null, null,
+                                "Username already taken.", null
+                            ));
                         }
-                        output.flush();
+
                         break;
 
                     case LOGIN_SUCCESS:
@@ -78,6 +87,7 @@ public class ClientHandler implements Runnable {
                         break;
 
                     case DISCONNECT:
+                        running = false;
                         break;
                 }
                 System.out.println("Message type: " + type);
@@ -92,19 +102,57 @@ public class ClientHandler implements Runnable {
     public synchronized void sendMessage(Message message) {
         try {
             output.writeUTF(message.getMessageType().name());
-            output.writeUTF(message.getContent());
+            MessageType type = message.getMessageType();
+            switch(type) {
+                case LOGIN_SUCCESS:
+                    break;
+
+                case LOGIN_FAILURE:
+                    output.writeUTF(message.getContent());
+                    break;
+
+                case USER_LIST:
+                    output.writeInt(userManager.getOnlineUserCount());
+                    for (String user : userManager.getOnlineUsers()) {
+                        output.writeUTF(user);
+                    }
+                    break;
+
+                case USER_JOINED:
+                    output.writeUTF(message.getSender());
+                    break;
+
+                case USER_LEFT:
+                    output.writeUTF(message.getSender());
+                    break;
+
+                case RECEIVE_MESSAGE:
+                    output.writeUTF(message.getSender());
+                    output.writeUTF(message.getContent());
+                    break;
+            }
             output.flush();
-        } catch (Exception e) {
-            System.out.println("Error sending message");
+        } catch (IOException e) {
+            System.out.println("Error sending message: " + e);
         }
     }
 
     public synchronized void disconnect() {
+        if (disconnected) {
+            return;
+        }
+
+        disconnected = true;
         running = false;
         connected = false;
         if (username != null) {
-            userManager.removeUser(username, this);
-            System.out.println("User " + username + " disconnected.");
+            String disconnectedUsername = username;
+
+            if (userManager.removeUser(disconnectedUsername, this)) {
+                userManager.broadcastUserLeft(disconnectedUsername);
+            }
+
+            username = null;
         }
         try {
             if (input != null) input.close();
@@ -123,5 +171,9 @@ public class ClientHandler implements Runnable {
         } catch (IOException e) {
             System.err.println("Error closing resources: " + e);
         }
+    }
+
+    public String getUsername() {
+        return username;
     }
 }
