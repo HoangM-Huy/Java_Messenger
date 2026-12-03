@@ -1,18 +1,19 @@
 package server;
 import java.io.IOException;
-import java.net.*;
 import java.lang.*;
-import server.ClientHandler;
+import java.net.*;
+import java.util.concurrent.Semaphore;
 
 public class Server {
     private static final int port = 3200;
     private ServerSocket server;
-    private int max_clients;
     private UserManager userManager;
+    private static final int MAX_CLIENTS = 50;
+    private final Semaphore clientSlots ;
     private boolean running;
 
     public Server() {
-        max_clients = 50;
+        clientSlots = new Semaphore(MAX_CLIENTS);
         userManager = new UserManager();
     }
 
@@ -20,16 +21,23 @@ public class Server {
         try {
             running = true;
             server = new ServerSocket(port);
+            System.out.println("Started the server");
             while (running) {
                 Socket client = server.accept();
-                ClientHandler handler = new ClientHandler(client, userManager);
-                Thread thread = new Thread(handler);
-                thread.start();
+                if (clientSlots.tryAcquire()) {
+                    // Handle the client
+                    ClientHandler handler = new ClientHandler(client, userManager, clientSlots);
+                    Thread thread = new Thread(handler);
+                    thread.start();
+                } else {
+                    System.out.println("Maximum client limit reached. Rejecting connection from " + client.getInetAddress());
+                    client.close();
+                }
             }
-
-            System.out.println("Started the server");
         } catch (IOException e) {
-            System.err.println("Error starting the server");
+            if (running) {
+                System.err.println("Server error: " + e.getMessage());
+            }
         }
     }
 

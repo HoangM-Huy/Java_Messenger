@@ -14,11 +14,7 @@ public class UserManager {
     }
 
     public boolean registerUser(String username, ClientHandler clientHandler) {
-        if (!isNameTaken(username)) {
-            onlineUsers.putIfAbsent(username, clientHandler);
-            return true;
-        }
-        return false;
+        return onlineUsers.putIfAbsent(username, clientHandler) == null;
     }
 
     public boolean removeUser(String username, ClientHandler clientHandler) {
@@ -30,10 +26,7 @@ public class UserManager {
     }
 
     public boolean isNameTaken(String username) {
-        if (onlineUsers.containsKey(username)) {
-            return true;
-        }
-        return false;
+        return onlineUsers.containsKey(username);
     }
 
     public int getOnlineUserCount() {
@@ -52,17 +45,36 @@ public class UserManager {
 
     public void broadcastUserJoined(String username) {
         Message userJoinedMessage = new Message(MessageType.USER_JOINED, username, null, null, null);
-        for (ClientHandler clientHandler : onlineUsers.values()) {
-            if (!clientHandler.getUsername().equals(username)) {
-                clientHandler.sendMessage(userJoinedMessage);
+        for (Map.Entry<String, ClientHandler> entry : onlineUsers.entrySet()) {
+            if (!entry.getKey().equals(username)) {
+                entry.getValue().sendMessage(userJoinedMessage);
             }
         }
     }
 
     public void broadcastUserLeft(String username) {
         Message userLeftMessage = new Message(MessageType.USER_LEFT, username, null, null, null);
-        for (ClientHandler clientHandler : onlineUsers.values()) {
-            clientHandler.sendMessage(userLeftMessage);
+        for (Map.Entry<String, ClientHandler> entry : onlineUsers.entrySet()) {
+            entry.getValue().sendMessage(userLeftMessage);
+        }
+    }
+
+    public boolean sendDirectMessage(String sender, String receiver, String content) {
+        ClientHandler receiverHandler = onlineUsers.get(receiver);
+        if (receiverHandler != null) {
+            Message directMessage = new Message(MessageType.RECEIVE_MESSAGE, sender, receiver, content, null);
+            receiverHandler.sendMessage(directMessage);
+            return true;
+        }
+        return false;
+    }
+
+    public void broadcastMessage(String sender, String content) {
+        Message broadcastMessage = new Message(MessageType.RECEIVE_MESSAGE, sender, null, content, null);
+        for (Map.Entry<String, ClientHandler> entry : onlineUsers.entrySet()) {
+            if (!entry.getKey().equals(sender)) {
+                entry.getValue().sendMessage(broadcastMessage);
+            }
         }
     }
 }

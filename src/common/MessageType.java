@@ -7,6 +7,7 @@ public enum MessageType {
 
     SEND_MESSAGE,
     RECEIVE_MESSAGE,
+    MESSAGE_ERROR,
 
     USER_LIST,
     USER_JOINED,

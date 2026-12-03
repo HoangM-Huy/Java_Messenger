@@ -3,20 +3,24 @@ import common.Message;
 import common.MessageType;
 import java.io.*;
 import java.net.*;
+import java.util.List;
+import java.util.concurrent.Semaphore;
 
 public class ClientHandler implements Runnable {
     private Socket clientSocket;
     private DataInputStream input;
     private DataOutputStream output;
     private UserManager userManager;
-    private String username;
+    private volatile String username;
     private boolean running;
     private boolean connected;
     private boolean disconnected;
+    private final Semaphore clientSlots;
 
-    public ClientHandler(Socket socket, UserManager userManager) {
+    public ClientHandler(Socket socket, UserManager userManager, Semaphore clientSlots) {
         this.clientSocket = socket;
         this.userManager = userManager;
+        this.clientSlots = clientSlots;
         try {
             this.input = new DataInputStream(clientSocket.getInputStream());
             this.output = new DataOutputStream(clientSocket.getOutputStream());
@@ -36,61 +40,94 @@ public class ClientHandler implements Runnable {
         running = true;
         try {
             while (running) {
-                MessageType type = MessageType.valueOf(input.readUTF());
-                switch (type) {
-                    case LOGIN:
-                        String username = input.readUTF().trim();
+                try {
+                    MessageType type = MessageType.valueOf(input.readUTF());
+                    switch (type) {
+                        case LOGIN:
+                            String username = input.readUTF().trim();
 
-                        if (username.isBlank()) {
-                            sendMessage(new Message(
-                                MessageType.LOGIN_FAILURE, null, null,
-                                "Username cannot be empty. Please enter a valid username.", null
-                            ));
-                        } else if (this.username != null) {
-                            sendMessage(new Message(
-                                MessageType.LOGIN_FAILURE, null, null,
-                                "You are already logged in.", null
-                            ));
-                        } else if (userManager.registerUser(username, this)) {
-                            this.username = username;
-                            sendMessage(new Message(MessageType.LOGIN_SUCCESS, null, null, null, null));
-                            userManager.broadcastUserList(this);
-                            userManager.broadcastUserJoined(this.username);
-                        } else {
-                            sendMessage(new Message(
-                                MessageType.LOGIN_FAILURE, null, null,
-                                "Username already taken.", null
-                            ));
-                        }
+                            if (username.isBlank()) {
+                                sendMessage(new Message(
+                                    MessageType.LOGIN_FAILURE, null, null,
+                                    "Username cannot be empty. Please enter a valid username.", null
+                                ));
+                            } else if (this.username != null) {
+                                sendMessage(new Message(
+                                    MessageType.LOGIN_FAILURE, null, null,
+                                    "You are already logged in.", null
+                                ));
+                            } else if (userManager.registerUser(username, this)) {
+                                this.username = username;
+                                sendMessage(new Message(MessageType.LOGIN_SUCCESS, null, null, null, null));
+                                userManager.broadcastUserList(this);
+                                userManager.broadcastUserJoined(this.username);
+                            } else {
+                                sendMessage(new Message(
+                                    MessageType.LOGIN_FAILURE, null, null,
+                                    "Username already taken.", null
+                                ));
+                            }
 
-                        break;
+                            break;
 
-                    case LOGIN_SUCCESS:
-                        break;
+                        case LOGIN_SUCCESS:
+                            break;
 
-                    case LOGIN_FAILURE:
-                        break;
+                        case LOGIN_FAILURE:
+                            break;
 
-                    case SEND_MESSAGE:
-                        break;
-                    
-                    case RECEIVE_MESSAGE:
-                        break;
+                        case SEND_MESSAGE:
+                            if (this.username != null) {
+                                String receiver = input.readUTF();
+                                String content = input.readUTF();
 
-                    case USER_LIST:
-                        break;
+                                if (receiver.isBlank()) {
+                                    userManager.broadcastMessage(this.username, content);
+                                } else {
+                                    if (!userManager.sendDirectMessage(this.username, receiver, content)) {
+                                        sendMessage(new Message(
+                                            MessageType.MESSAGE_ERROR, null, null,
+                                            "Recipient is not online.", null
+                                        ));
+                                    }
+                                }
+                            } else {
+                                disconnect();
+                            }
+                            break;
+                        
+                        case RECEIVE_MESSAGE:
+                            break;
 
-                    case USER_JOINED:
-                        break;
+                        case MESSAGE_ERROR:
+                            break;
 
-                    case USER_LEFT:
-                        break;
+                        case USER_LIST:
+                            break;
 
-                    case DISCONNECT:
-                        running = false;
-                        break;
+                        case USER_JOINED:
+                            break;
+
+                        case USER_LEFT:
+                            break;
+
+                        case DISCONNECT:
+                            running = false;
+                            break;
+
+                        default:
+                            System.out.println("Unexpected message type from client: " + type);
+                            disconnect();
+                            running = false;
+                            break;
+                    }
+                    System.out.println("Message type: " + type);
+                } catch (IllegalArgumentException e) {
+                    System.out.println("Invalid message type received: " + e);
+                    disconnect();
+                    break;
                 }
-                System.out.println("Message type: " + type);
+                
             }
         } catch(IOException e) {
             System.out.println("Reading message error: " + e);
@@ -100,6 +137,9 @@ public class ClientHandler implements Runnable {
     }
 
     public synchronized void sendMessage(Message message) {
+        if (disconnected || output == null || clientSocket.isClosed()) {
+            return;
+        }
         try {
             output.writeUTF(message.getMessageType().name());
             MessageType type = message.getMessageType();
@@ -112,8 +152,10 @@ public class ClientHandler implements Runnable {
                     break;
 
                 case USER_LIST:
-                    output.writeInt(userManager.getOnlineUserCount());
-                    for (String user : userManager.getOnlineUsers()) {
+                    List<String> users = message.getOnlineUsers();
+                    output.writeInt(users.size());
+
+                    for (String user : users) {
                         output.writeUTF(user);
                     }
                     break;
@@ -130,6 +172,10 @@ public class ClientHandler implements Runnable {
                     output.writeUTF(message.getSender());
                     output.writeUTF(message.getContent());
                     break;
+
+                case MESSAGE_ERROR:
+                    output.writeUTF(message.getContent());
+                    break;
             }
             output.flush();
         } catch (IOException e) {
@@ -137,40 +183,47 @@ public class ClientHandler implements Runnable {
         }
     }
 
-    public synchronized void disconnect() {
-        if (disconnected) {
-            return;
-        }
+    public void disconnect() {
+        String disconnectedUsername;
 
-        disconnected = true;
-        running = false;
-        connected = false;
-        if (username != null) {
-            String disconnectedUsername = username;
+        synchronized (this) {
+            if (disconnected) {
+                return;
+            }
 
+            disconnected = true;
+            running = false;
+            connected = false;
+            disconnectedUsername = username;
+            username = null;
+        }  
+
+        if (disconnectedUsername != null) {
             if (userManager.removeUser(disconnectedUsername, this)) {
                 userManager.broadcastUserLeft(disconnectedUsername);
             }
-
-            username = null;
-        }
-        try {
-            if (input != null) input.close();
-        } catch (IOException e) {
-            System.err.println("Error closing resources: " + e);
         }
 
-        try {
-            if (output != null) output.close();
-        } catch (IOException e) {
-            System.err.println("Error closing resources: " + e);
+        synchronized (this) {
+            try {
+                if (input != null) input.close();
+            } catch (IOException e) {
+                System.err.println("Error closing resources: " + e);
+            }
+
+            try {
+                if (output != null) output.close();
+            } catch (IOException e) {
+                System.err.println("Error closing resources: " + e);
+            }
+            
+            try {
+                if (clientSocket != null && !clientSocket.isClosed()) clientSocket.close();
+            } catch (IOException e) {
+                System.err.println("Error closing resources: " + e);
+            }
         }
-        
-        try {
-            if (clientSocket != null && !clientSocket.isClosed()) clientSocket.close();
-        } catch (IOException e) {
-            System.err.println("Error closing resources: " + e);
-        }
+        clientSlots.release();
     }
 
     public String getUsername() {
