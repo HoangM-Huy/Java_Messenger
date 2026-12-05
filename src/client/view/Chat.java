@@ -74,6 +74,14 @@ public class Chat extends JFrame {
         return offlineUsersList;
     }
 
+    public DefaultListModel<String> getOnlineUsersModel() {
+        return onlineUsersModel;
+    }
+
+    public DefaultListModel<String> getOfflineUsersModel() {
+        return offlineUsersModel;
+    }
+
     public JTextArea getMessageArea() {
         return messageArea;
     }
