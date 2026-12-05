@@ -43,7 +43,7 @@ public class ChatController implements ClientListener {
     // ClientListener callbacks
     @Override
     public void onLoginSuccess() {
-
+        
     }
 
     @Override
