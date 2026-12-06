@@ -1,4 +1,6 @@
 package client.view;
+import client.model.ChatMessage;
+import client.view.components.MessageBox;
 import java.awt.*;
 import javax.swing.*;
 
@@ -9,7 +11,8 @@ public class Chat extends JFrame {
     private DefaultListModel<String> onlineUsersModel;
     private DefaultListModel<String> offlineUsersModel;
 
-    private JTextArea messageArea;
+    private JPanel messagePanel;
+    private JScrollPane messageScrollPane;
     private JTextField messageField;
 
     private JButton sendButton;
@@ -41,19 +44,27 @@ public class Chat extends JFrame {
         userPanel.setPreferredSize(new Dimension(220, 0));
         userPanel.add(userSplitPane, BorderLayout.CENTER);
 
-        messageArea = new JTextArea();
-        messageArea.setEditable(false);
+        messagePanel = new JPanel();
+        messagePanel.setLayout(new BoxLayout(messagePanel, BoxLayout.Y_AXIS));
+        messagePanel.setBackground(Color.WHITE);
 
-        JScrollPane messageScrollPane = new JScrollPane(messageArea);
+        messageScrollPane = new JScrollPane(messagePanel);
         messageScrollPane.setBorder(BorderFactory.createTitledBorder("Messages"));
+        messageScrollPane.setVerticalScrollBarPolicy(
+            JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED
+        );
+        messageScrollPane.setHorizontalScrollBarPolicy(
+            JScrollPane.HORIZONTAL_SCROLLBAR_NEVER
+        );
 
         messageField = new JTextField();
         sendButton = new JButton("Send");
         broadcastButton = new JButton("Broadcast");
 
         JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 5, 0));
-        buttonPanel.add(broadcastButton);
         buttonPanel.add(sendButton);
+        buttonPanel.add(broadcastButton);
+
 
         JPanel inputPanel = new JPanel(new BorderLayout(5, 5));
         inputPanel.add(messageField, BorderLayout.CENTER);
@@ -64,6 +75,27 @@ public class Chat extends JFrame {
         add(userPanel, BorderLayout.WEST);
         add(messageScrollPane, BorderLayout.CENTER);
         add(inputPanel, BorderLayout.SOUTH);
+    }
+
+    public void addMessage(ChatMessage message) {
+        MessageBox messageBox = new MessageBox(message);
+
+        messageBox.setAlignmentX(
+            message.isSentByMe()
+                ? Component.RIGHT_ALIGNMENT
+                : Component.LEFT_ALIGNMENT
+        );
+
+        messagePanel.add(messageBox);
+        messagePanel.add(Box.createVerticalStrut(10));
+
+        messagePanel.revalidate();
+        messagePanel.repaint();
+
+        SwingUtilities.invokeLater(() -> {
+            JScrollBar verticalBar = messageScrollPane.getVerticalScrollBar();
+            verticalBar.setValue(verticalBar.getMaximum());
+        });
     }
 
     public JList<String> getOnlineUsersList() {
@@ -80,10 +112,6 @@ public class Chat extends JFrame {
 
     public DefaultListModel<String> getOfflineUsersModel() {
         return offlineUsersModel;
-    }
-
-    public JTextArea getMessageArea() {
-        return messageArea;
     }
 
     public JTextField getMessageField() {

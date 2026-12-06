@@ -14,6 +14,7 @@ public class ChatController implements ClientListener {
     private Login loginView;
     private Chat chatView;
     private String currentUsername;
+    
 
     public ChatController() {
         client = new Client();
@@ -34,7 +35,12 @@ public class ChatController implements ClientListener {
             client.startListening();
             client.login(name);
         } else {
-            System.err.println("Failed to connect to the server.");
+            JOptionPane.showMessageDialog(
+                loginView,
+                "Unable to connect to the server. Please check whether the server is running.",
+                "Connection Failed",
+                JOptionPane.ERROR_MESSAGE
+            );
         }
     }
 
@@ -46,11 +52,9 @@ public class ChatController implements ClientListener {
         boolean sent = client.sendMessage(receiver, content);
 
         if (sent) {
-            chatView.getMessageArea().append(
-                "You -> " +
-                (receiver.isBlank() ? "Everyone" : receiver) +
-                ": " + content + "\n"
-            );
+            String recipient = receiver.isBlank() ? "Everyone" : receiver;
+
+            chatView.addMessage(new ChatMessage("You → " + recipient, content, true));
         }
     }
 
@@ -63,6 +67,7 @@ public class ChatController implements ClientListener {
     }
 
     // ClientListener callbacks
+    @Override 
     public void onLoginSuccess() {
         SwingUtilities.invokeLater(() -> {
             loginView.setVisible(false);
@@ -70,6 +75,7 @@ public class ChatController implements ClientListener {
         });
     }
 
+    @Override 
     public void onLoginFailure(String reason) {
         SwingUtilities.invokeLater(() -> {
             JOptionPane.showMessageDialog(
@@ -81,6 +87,7 @@ public class ChatController implements ClientListener {
         });
     }
 
+    @Override 
     public void onUserListReceived(List<String> users) {
         SwingUtilities.invokeLater(() -> {
             chatView.getOnlineUsersModel().clear();
@@ -95,6 +102,7 @@ public class ChatController implements ClientListener {
         });
     }
 
+    @Override 
     public void onUserJoined(String username) {
         SwingUtilities.invokeLater(() -> {
             chatView.getOfflineUsersModel().removeElement(username);
@@ -106,6 +114,7 @@ public class ChatController implements ClientListener {
         });
     }
 
+    @Override 
     public void onUserLeft(String username) {
         SwingUtilities.invokeLater(() -> {
             chatView.getOnlineUsersModel().removeElement(username);
@@ -122,12 +131,16 @@ public class ChatController implements ClientListener {
         });
     }
 
+    @Override
     public void onMessageReceived(String sender, String content) {
         SwingUtilities.invokeLater(() -> {
-            chatView.getMessageArea().append(sender + ": " + content + "\n");
+            chatView.addMessage(
+                new ChatMessage(sender, content, false)
+            );
         });
     }
 
+    @Override 
     public void onMessageError(String error) {
         SwingUtilities.invokeLater(() -> {
             JOptionPane.showMessageDialog(
@@ -139,6 +152,7 @@ public class ChatController implements ClientListener {
         });
     }
 
+    @Override
     public void onDisconnected() {
         SwingUtilities.invokeLater(() -> {
             JOptionPane.showMessageDialog(

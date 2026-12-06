@@ -67,13 +67,6 @@ public class ClientHandler implements Runnable {
                                     "Username already taken.", null
                                 ));
                             }
-
-                            break;
-
-                        case LOGIN_SUCCESS:
-                            break;
-
-                        case LOGIN_FAILURE:
                             break;
 
                         case SEND_MESSAGE:
@@ -94,21 +87,6 @@ public class ClientHandler implements Runnable {
                             } else {
                                 disconnect();
                             }
-                            break;
-                        
-                        case RECEIVE_MESSAGE:
-                            break;
-
-                        case MESSAGE_ERROR:
-                            break;
-
-                        case USER_LIST:
-                            break;
-
-                        case USER_JOINED:
-                            break;
-
-                        case USER_LEFT:
                             break;
 
                         case DISCONNECT:
