@@ -18,6 +18,8 @@ public class Chat extends JFrame {
     private JButton sendButton;
     private JButton broadcastButton;
 
+    private JLabel usernameLabel;
+
     public Chat() {
         setTitle("Your Chat");
         setSize(900, 600);
@@ -67,6 +69,10 @@ public class Chat extends JFrame {
 
 
         JPanel inputPanel = new JPanel(new BorderLayout(5, 5));
+        JLabel messageLabel = new JLabel("Message:");
+        usernameLabel = new JLabel("Logged in as: ");
+        inputPanel.add(usernameLabel, BorderLayout.NORTH);
+        inputPanel.add(messageLabel, BorderLayout.WEST);
         inputPanel.add(messageField, BorderLayout.CENTER);
         inputPanel.add(buttonPanel, BorderLayout.EAST);
 
@@ -80,14 +86,25 @@ public class Chat extends JFrame {
     public void addMessage(ChatMessage message) {
         MessageBox messageBox = new MessageBox(message);
 
-        messageBox.setAlignmentX(
-            message.isSentByMe()
-                ? Component.RIGHT_ALIGNMENT
-                : Component.LEFT_ALIGNMENT
+        JPanel messageRow = new JPanel(new BorderLayout());
+        messageRow.setOpaque(false);
+
+        messageRow.setBorder(
+            BorderFactory.createEmptyBorder(5, 10, 5, 10)
         );
 
-        messagePanel.add(messageBox);
-        messagePanel.add(Box.createVerticalStrut(10));
+        if (message.isSentByMe()) {
+            messageRow.add(messageBox, BorderLayout.EAST);
+        } else {
+            messageRow.add(messageBox, BorderLayout.WEST);
+        }
+
+        messageRow.setMaximumSize(
+            new Dimension(Integer.MAX_VALUE,
+                        messageRow.getPreferredSize().height)
+        );
+
+        messagePanel.add(messageRow);
 
         messagePanel.revalidate();
         messagePanel.repaint();
@@ -124,5 +141,9 @@ public class Chat extends JFrame {
 
     public JButton getBroadcastButton() {
         return broadcastButton;
+    }
+
+    public void setUsername(String username) {
+        usernameLabel.setText("Logged in as: " + username);
     }
 }

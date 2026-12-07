@@ -73,6 +73,7 @@ public class ChatController implements ClientListener {
             loginView.setVisible(false);
             chatView.setVisible(true);
         });
+        chatView.setUsername(currentUsername);
     }
 
     @Override 
